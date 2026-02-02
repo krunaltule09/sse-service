@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>NATS WebSocket Test</title>
+    <style>
+        body { font-family: monospace; padding: 20px; }
+        .log { background: #f0f0f0; padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; }
+        .error { background: #f8d7da; }
+        button { padding: 10px 20px; margin: 5px; font-size: 16px; }
+    </style>
+</head>
+<body>
+    <h1>NATS WebSocket Test</h1>
+    
+    <div>
+        <button onclick="connect()">Connect to NATS Service</button>
+        <button onclick="testPublish()">Test Publish</button>
+        <button onclick="clearLogs()">Clear Logs</button>
+    </div>
+    
+    <h2>Connection Status: <span id="status">Disconnected</span></h2>
+    
+    <h2>Logs:</h2>
+    <div id="logs"></div>
+    
+    <script>
+        let ws = null;
+        
+        function log(message, type = 'log') {
+            const div = document.createElement('div');
+            div.className = `log ${type}`;
+            div.textContent = new Date().toLocaleTimeString() + ' - ' + message;
+            document.getElementById('logs').prepend(div);
+            console.log(message);
+        }
+        
+        function connect() {
+            if (ws) {
+                ws.close();
+            }
+            
+            log('Connecting to ws://localhost:3001/api/nats/subscribe...');
+            document.getElementById('status').textContent = 'Connecting...';
+            
+            ws = new WebSocket('ws://localhost:3001/api/nats/subscribe');
+            
+            ws.onopen = () => {
+                log('✓ Connected to NATS service!', 'success');
+                document.getElementById('status').textContent = 'Connected';
+            };
+            
+            ws.onmessage = (event) => {
+                log('📨 Received message: ' + event.data, 'success');
+                try {
+                    const data = JSON.parse(event.data);
+                    log('📦 Parsed: ' + JSON.stringify(data, null, 2));
+                } catch (e) {
+                    log('⚠️ Could not parse as JSON');
+                }
+            };
+            
+            ws.onerror = (error) => {
+                log('❌ WebSocket error: ' + error, 'error');
+                document.getElementById('status').textContent = 'Error';
+            };
+            
+            ws.onclose = () => {
+                log('Connection closed');
+                document.getElementById('status').textContent = 'Disconnected';
+            };
+        }
+        
+        async function testPublish() {
+            log('Publishing test navigation event...');
+            
+            try {
+                const response = await fetch('http://localhost:3001/api/navigation', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        action: 'NAVIGATE',
+                        targetAppId: 'operate-experience',
+                        route: '/personal-welcome',
+                        data: {
+                            sourceAppId: 'connected-commerce',
+                            referrer: 'test-page',
+                            timestamp: new Date().toISOString()
+                        }
+                    })
+                });
+                
+                const result = await response.json();
+                log('✓ Publish response: ' + JSON.stringify(result, null, 2), 'success');
+                log('Now waiting for message to arrive via WebSocket...');
+            } catch (error) {
+                log('❌ Publish failed: ' + error.message, 'error');
+            }
+        }
+        
+        function clearLogs() {
+            document.getElementById('logs').innerHTML = '';
+        }
+        
+        // Auto-connect on load
+        window.onload = () => {
+            log('Page loaded. Click "Connect to NATS Service" to start.');
+        };
+    </script>
+</body>
+</html>
