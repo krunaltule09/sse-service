@@ -107,6 +107,35 @@ function createSSEHandler(app) {
     res.status(200).json({ success: true, event });
   });
   
+  // Endpoint to publish progress events
+  app.post('/api/progress', (req, res) => {
+    // Set CORS headers
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    
+    const { pageId, progress, status, metadata } = req.body;
+    
+    if (pageId === undefined || progress === undefined) {
+      return res.status(400).json({ error: 'Missing required fields: pageId, progress' });
+    }
+    
+    const event = {
+      id: uuidv4(),
+      type: 'progress',
+      timestamp: new Date().toISOString(),
+      pageId,
+      progress,
+      status: status || 'scanning',
+      metadata: metadata || {}
+    };
+    
+    // Broadcast to all clients
+    broadcastEvent(event);
+    
+    res.status(200).json({ success: true, event });
+  });
+
   // SSE health check endpoint
   app.get('/api/sse/health', (req, res) => {
     // Set CORS headers
