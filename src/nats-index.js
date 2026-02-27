@@ -202,6 +202,9 @@ app.post('/api/progress', async (req, res) => {
         title: `PROGRESS_UPDATE - ${pageId}`,
         body: {
           type: 'progress',
+          action: 'PROGRESS_UPDATE',
+          targetAppId: 'operate-experience',
+          sourceAppId: 'connected-commerce',
           pageId,
           progress,
           status: status || 'scanning',
