@@ -167,6 +167,69 @@ app.post('/api/navigation', async (req, res) => {
   }
 });
 
+// Progress endpoint for scanning sync
+app.post('/api/progress', async (req, res) => {
+  try {
+    const { pageId, progress, status, metadata } = req.body;
+    
+    if (pageId === undefined || progress === undefined) {
+      return res.status(400).json({
+        error: 'Missing required fields: pageId, progress'
+      });
+    }
+    
+    // Build progress event
+    const event = {
+      action: 'PROGRESS_UPDATE',
+      targetAppId: 'operate-experience',
+      route: null,
+      data: {
+        sourceAppId: 'connected-commerce',
+        pageId,
+        progress,
+        status: status || 'scanning',
+        metadata: metadata || {},
+        timestamp: new Date().toISOString()
+      }
+    };
+    
+    // Publish to NATS
+    const result = await natsPublisher.publish(event);
+    
+    // Also broadcast to WebSocket clients
+    const broadcastMessage = {
+      message: {
+        title: `PROGRESS_UPDATE - ${pageId}`,
+        body: {
+          type: 'progress',
+          pageId,
+          progress,
+          status: status || 'scanning',
+          metadata: metadata || {},
+          timestamp: new Date().toISOString()
+        }
+      },
+      subject: `cc.operate-experience.PROGRESS_UPDATE`,
+      timestamp: new Date().toISOString()
+    };
+    
+    natsProxy.broadcastToClients(broadcastMessage);
+    
+    res.status(200).json({
+      success: true,
+      message: 'Progress event published',
+      event: broadcastMessage.message.body
+    });
+    
+  } catch (error) {
+    console.error('Progress publish error:', error);
+    res.status(500).json({
+      error: 'Failed to publish progress event',
+      message: error.message
+    });
+  }
+});
+
 // NATS health check
 app.get('/api/nats/health', async (req, res) => {
   try {
